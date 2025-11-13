@@ -1,36 +1,7 @@
 import React, { useState } from 'react';
 // 1. Import useNavigate for redirection after login
 import { useNavigate } from 'react-router-dom';
-
-// --- MOCK API FUNCTIONS (to simulate a backend) ---
-
-// Simulates a login API call
-const mockLogin = (email, password) => {
-  return new Promise((resolve, reject) => {
-    setTimeout(() => {
-      if (email === 'student@example.com' && password === 'pass123') {
-        resolve({ user: { email: email, role: 'Student' } });
-      } else if (email === 'club@example.com' && password === 'pass123') {
-        resolve({ user: { email: email, role: 'Club' } });
-      } else {
-        reject(new Error('Invalid email or password.'));
-      }
-    }, 1500); // 1.5 second delay
-  });
-};
-
-// Simulates a signup API call
-const mockSignup = (name, email, password, userType) => {
-  return new Promise((resolve, reject) => {
-    setTimeout(() => {
-      if (email.includes('taken@example.com')) {
-        reject(new Error('This email is already taken.'));
-      } else {
-        resolve({ user: { name: name, email: email, role: userType } });
-      }
-    }, 1000); // 1 second delay
-  });
-};
+import axios from 'axios';
 
 // --- COMPONENT ---
 
@@ -58,25 +29,37 @@ function AuthForm() {
     try {
       if (isLogin) {
         // --- Login Logic ---
-        const { user } = await mockLogin(email, password);
-        console.log('Login successful:', user);
-        // TODO: Save user token/data to global state (Context/Redux)
-        
-        // 4. Redirect to dashboard on success
-        navigate('/'); // Redirect to the homepage/dashboard
+        const response = await axios.post(`${import.meta.env.VITE_API_URL}/auth/login`, {
+          email,
+          password,
+        });
+        const data = response.data;
+        if (data.success) {
+          localStorage.setItem('token', data.data.token);
+          localStorage.setItem('user', JSON.stringify(data.data));
+          navigate('/dashboard');
+        } else {
+          setError(data.message || 'Login failed');
+        }
 
       } else {
         // --- Signup Logic ---
-        const { user } = await mockSignup(name, email, password, userType);
-        console.log('Signup successful:', user);
-        
-        // Switch to the login form with a "success" message
-        setIsLogin(true);
-        // We could also set a success message state here
+        const response = await axios.post(`${import.meta.env.VITE_API_URL}/auth/signup`, {
+          fullName: name,
+          email,
+          password,
+          role: userType.toLowerCase(),
+        });
+        const data = response.data;
+        if (data.success) {
+          setIsLogin(true);
+        } else {
+          setError(data.message || 'Signup failed');
+        }
       }
     } catch (err) {
-      // 5. Set error message on failure
-      setError(err.message);
+      console.error(err);
+      setError(err.response?.data?.message || err.message || 'Request failed');
     } finally {
       setIsLoading(false);
     }
